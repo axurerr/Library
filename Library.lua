@@ -76,8 +76,10 @@ local theme = {
 do
     function utility:Size(xScale,xOffset,yScale,yOffset,instance)
         if instance then
-            local x = xScale*instance.Size.x+xOffset
-            local y = yScale*instance.Size.y+yOffset
+            local sizeX = instance.Size.X or instance.Size.x
+            local sizeY = instance.Size.Y or instance.Size.y
+            local x = xScale*sizeX+xOffset
+            local y = yScale*sizeY+yOffset
             --
             return Vector2.new(x,y)
         else
@@ -92,8 +94,12 @@ do
     --
     function utility:Position(xScale,xOffset,yScale,yOffset,instance)
         if instance then
-            local x = instance.Position.x+xScale*instance.Size.x+xOffset
-            local y = instance.Position.y+yScale*instance.Size.y+yOffset
+            local posX = instance.Position.X or instance.Position.x
+            local posY = instance.Position.Y or instance.Position.y
+            local sizeX = instance.Size.X or instance.Size.x
+            local sizeY = instance.Size.Y or instance.Size.y
+            local x = posX+xScale*sizeX+xOffset
+            local y = posY+yScale*sizeY+yOffset
             --
             return Vector2.new(x,y)
         else
