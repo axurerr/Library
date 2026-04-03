@@ -44,6 +44,10 @@ local Library = {
 
     Signals = {};
     ScreenGui = ScreenGui;
+    
+    -- Новые функции
+    MenuGlowEnabled = false;
+    ESPPreviewEnabled = false;
 };
 
 local RainbowStep = 0
@@ -375,10 +379,6 @@ function Library:UpdateColorsUsingRegistry()
 end;
 
 function Library:GiveSignal(Signal)
-    -- Only used for signals not attached to library instances, as those should be cleaned up on object destruction by Roblox
-    table.insert(Library.Signals, Signal)
-end
-
 function Library:Unload()
     -- Unload all of the signals
     for Idx = #Library.Signals, 1, -1 do
@@ -389,6 +389,198 @@ function Library:Unload()
      -- Call our unload callback, maybe to undo some hooks etc
     if Library.OnUnload then
         Library.OnUnload()
+    end
+    
+    -- Отключаем glow если включен
+    if Library.MenuGlowEnabled then
+        Library:DisableMenuGlow()
+    end
+    
+    -- Отключаем ESP preview если включен
+    if Library.ESPPreviewEnabled then
+        Library:DisableESPPreview()
+    end
+
+    ScreenGui:Destroy()
+end
+
+-- Новая функция: Enable Menu Glow
+function Library:EnableMenuGlow(Color, Intensity)
+    if Library.MenuGlowEnabled then return end
+    
+    Color = Color or Library.AccentColor
+    Intensity = Intensity or 1
+    
+    Library.MenuGlowEnabled = true
+    
+    -- Добавляем свечение ко всем основным фреймам меню
+    for _, Frame in pairs(ScreenGui:GetDescendants()) do
+        if Frame:IsA('Frame') and Frame.Name:match('Outer') then
+            local Glow = Instance.new('ImageLabel')
+            Glow.Name = 'MenuGlow'
+            Glow.BackgroundTransparency = 1
+            Glow.Image = 'rbxassetid://5028857084'
+            Glow.ImageColor3 = Color
+            Glow.ImageTransparency = 1 - (Intensity * 0.5)
+            Glow.ScaleType = Enum.ScaleType.Slice
+            Glow.SliceCenter = Rect.new(24, 24, 276, 276)
+            Glow.Size = UDim2.new(1, 30, 1, 30)
+            Glow.Position = UDim2.new(0, -15, 0, -15)
+            Glow.ZIndex = Frame.ZIndex - 1
+            Glow.Parent = Frame
+        end
+    end
+    
+    return true
+end
+
+-- Новая функция: Disable Menu Glow
+function Library:DisableMenuGlow()
+    if not Library.MenuGlowEnabled then return end
+    
+    Library.MenuGlowEnabled = false
+    
+    for _, Frame in pairs(ScreenGui:GetDescendants()) do
+        if Frame:IsA('ImageLabel') and Frame.Name == 'MenuGlow' then
+            Frame:Destroy()
+        end
+    end
+    
+    return true
+end
+
+-- Новая функция: ESP Preview
+function Library:EnableESPPreview(Parent, Config)
+    if Library.ESPPreviewEnabled then return end
+    
+    Config = Config or {}
+    Config.BoxColor = Config.BoxColor or Color3.fromRGB(255, 255, 255)
+    Config.NameColor = Config.NameColor or Color3.fromRGB(255, 255, 255)
+    Config.HealthColor = Config.HealthColor or Color3.fromRGB(0, 255, 0)
+    Config.DistanceColor = Config.DistanceColor or Color3.fromRGB(200, 200, 200)
+    
+    Library.ESPPreviewEnabled = true
+    
+    local PreviewFrame = Library:Create('Frame', {
+        Name = 'ESPPreview',
+        BackgroundColor3 = Color3.fromRGB(30, 30, 30),
+        BorderColor3 = Library.OutlineColor,
+        Size = UDim2.new(0, 150, 0, 200),
+        Position = UDim2.new(0, 10, 0, 10),
+        ZIndex = 100,
+        Parent = Parent or ScreenGui
+    })
+    
+    Library:AddToRegistry(PreviewFrame, {
+        BackgroundColor3 = 'BackgroundColor',
+        BorderColor3 = 'OutlineColor'
+    })
+    
+    -- ESP Box
+    local ESPBox = Library:Create('Frame', {
+        Name = 'Box',
+        BackgroundTransparency = 1,
+        BorderColor3 = Config.BoxColor,
+        BorderSizePixel = 2,
+        Size = UDim2.new(0, 60, 0, 120),
+        Position = UDim2.new(0.5, -30, 0.5, -60),
+        ZIndex = 101,
+        Parent = PreviewFrame
+    })
+    
+    -- Name Label
+    local NameLabel = Library:CreateLabel({
+        Text = 'Player',
+        TextColor3 = Config.NameColor,
+        Size = UDim2.new(0, 100, 0, 15),
+        Position = UDim2.new(0.5, -50, 0, 10),
+        TextSize = 12,
+        ZIndex = 102,
+        Parent = PreviewFrame
+    })
+    
+    -- Health Bar
+    local HealthBarBG = Library:Create('Frame', {
+        BackgroundColor3 = Color3.fromRGB(50, 50, 50),
+        BorderColor3 = Color3.new(0, 0, 0),
+        Size = UDim2.new(0, 3, 0, 120),
+        Position = UDim2.new(0.5, -35, 0.5, -60),
+        ZIndex = 101,
+        Parent = PreviewFrame
+    })
+    
+    local HealthBar = Library:Create('Frame', {
+        BackgroundColor3 = Config.HealthColor,
+        BorderSizePixel = 0,
+        Size = UDim2.new(1, 0, 0.8, 0),
+        Position = UDim2.new(0, 0, 1, 0),
+        AnchorPoint = Vector2.new(0, 1),
+        ZIndex = 102,
+        Parent = HealthBarBG
+    })
+    
+    -- Distance Label
+    local DistLabel = Library:CreateLabel({
+        Text = '50m',
+        TextColor3 = Config.DistanceColor,
+        Size = UDim2.new(0, 100, 0, 15),
+        Position = UDim2.new(0.5, -50, 1, -25),
+        TextSize = 11,
+        ZIndex = 102,
+        Parent = PreviewFrame
+    })
+    
+    Library.ESPPreviewFrame = PreviewFrame
+    
+    return PreviewFrame
+end
+
+-- Новая функция: Disable ESP Preview
+function Library:DisableESPPreview()
+    if not Library.ESPPreviewEnabled then return end
+    
+    Library.ESPPreviewEnabled = false
+    
+    if Library.ESPPreviewFrame then
+        Library.ESPPreviewFrame:Destroy()
+        Library.ESPPreviewFrame = nil
+    end
+    
+    return true
+end
+
+-- Новая функция: Update ESP Preview Colors
+function Library:UpdateESPPreview(Config)
+    if not Library.ESPPreviewEnabled or not Library.ESPPreviewFrame then return end
+    
+    local Box = Library.ESPPreviewFrame:FindFirstChild('Box')
+    if Box and Config.BoxColor then
+        Box.BorderColor3 = Config.BoxColor
+    end
+    
+    local NameLabel = Library.ESPPreviewFrame:FindFirstChild('TextLabel')
+    if NameLabel and Config.NameColor then
+        NameLabel.TextColor3 = Config.NameColor
+    end
+end
+
+-- Новая функция: Animate Rainbow для элементов
+function Library:AnimateRainbow(Instance, Property)
+    Property = Property or 'BackgroundColor3'
+    
+    local Connection
+    Connection = RenderStepped:Connect(function()
+        if not Instance or not Instance.Parent then
+            Connection:Disconnect()
+            return
+        end
+        
+        Instance[Property] = Library.CurrentRainbowColor
+    end)
+    
+    table.insert(Library.Signals, Connection)
+    return Connection
+end     Library.OnUnload()
     end
 
     ScreenGui:Destroy()
@@ -3631,244 +3823,6 @@ end;
 
 Players.PlayerAdded:Connect(OnPlayerChange);
 Players.PlayerRemoving:Connect(OnPlayerChange);
-
--- Дополнительные функции для улучшения UI
-
--- Функция для включения свечения меню
-function Library:EnableGlow(Frame, GlowColor, Intensity)
-    GlowColor = GlowColor or Library.AccentColor
-    Intensity = Intensity or 1
-    
-    local Glow = Instance.new('ImageLabel')
-    Glow.Name = 'Glow'
-    Glow.BackgroundTransparency = 1
-    Glow.Image = 'rbxassetid://4996891970'
-    Glow.ImageColor3 = GlowColor
-    Glow.ImageTransparency = 1 - (Intensity * 0.3)
-    Glow.ScaleType = Enum.ScaleType.Slice
-    Glow.SliceCenter = Rect.new(128, 128, 128, 128)
-    Glow.Size = UDim2.new(1, 30, 1, 30)
-    Glow.Position = UDim2.new(0, -15, 0, -15)
-    Glow.ZIndex = Frame.ZIndex - 1
-    Glow.Parent = Frame
-    
-    return Glow
-end
-
--- Функция для анимированного свечения
-function Library:EnablePulseGlow(Frame, GlowColor, Speed)
-    Speed = Speed or 2
-    local Glow = Library:EnableGlow(Frame, GlowColor, 0.5)
-    
-    local function pulse()
-        while Glow and Glow.Parent do
-            TweenService:Create(Glow, TweenInfo.new(Speed, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-                ImageTransparency = 0.3
-            }):Play()
-            task.wait(Speed)
-            TweenService:Create(Glow, TweenInfo.new(Speed, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), {
-                ImageTransparency = 0.8
-            }):Play()
-            task.wait(Speed)
-        end
-    end
-    
-    task.spawn(pulse)
-    return Glow
-end
-
--- Функция для радужного свечения
-function Library:EnableRainbowGlow(Frame, Speed)
-    Speed = Speed or 1
-    local Glow = Library:EnableGlow(Frame, Library.AccentColor, 0.7)
-    
-    local Connection
-    Connection = RenderStepped:Connect(function()
-        if not Glow or not Glow.Parent then
-            Connection:Disconnect()
-            return
-        end
-        Glow.ImageColor3 = Library.CurrentRainbowColor
-    end)
-    
-    Library:GiveSignal(Connection)
-    return Glow
-end
-
--- Функция для добавления тени к элементу
-function Library:AddShadow(Frame, Transparency)
-    Transparency = Transparency or 0.7
-    
-    local Shadow = Instance.new('ImageLabel')
-    Shadow.Name = 'Shadow'
-    Shadow.BackgroundTransparency = 1
-    Shadow.Image = 'rbxassetid://5554236805'
-    Shadow.ImageColor3 = Color3.new(0, 0, 0)
-    Shadow.ImageTransparency = Transparency
-    Shadow.ScaleType = Enum.ScaleType.Slice
-    Shadow.SliceCenter = Rect.new(23, 23, 277, 277)
-    Shadow.Size = UDim2.new(1, 20, 1, 20)
-    Shadow.Position = UDim2.new(0, -10, 0, -10)
-    Shadow.ZIndex = Frame.ZIndex - 1
-    Shadow.Parent = Frame
-    
-    return Shadow
-end
-
--- Функция для плавного появления элемента
-function Library:FadeIn(Frame, Duration)
-    Duration = Duration or 0.3
-    Frame.BackgroundTransparency = 1
-    
-    local originalTransparency = {}
-    for _, child in ipairs(Frame:GetDescendants()) do
-        if child:IsA('GuiObject') then
-            originalTransparency[child] = child.BackgroundTransparency
-            child.BackgroundTransparency = 1
-        end
-        if child:IsA('TextLabel') or child:IsA('TextButton') or child:IsA('TextBox') then
-            child.TextTransparency = 1
-        end
-        if child:IsA('ImageLabel') or child:IsA('ImageButton') then
-            child.ImageTransparency = 1
-        end
-    end
-    
-    Frame.Visible = true
-    
-    TweenService:Create(Frame, TweenInfo.new(Duration), {BackgroundTransparency = 0}):Play()
-    
-    for child, transparency in pairs(originalTransparency) do
-        if child and child.Parent then
-            TweenService:Create(child, TweenInfo.new(Duration), {BackgroundTransparency = transparency}):Play()
-        end
-    end
-    
-    for _, child in ipairs(Frame:GetDescendants()) do
-        if child:IsA('TextLabel') or child:IsA('TextButton') or child:IsA('TextBox') then
-            TweenService:Create(child, TweenInfo.new(Duration), {TextTransparency = 0}):Play()
-        end
-        if child:IsA('ImageLabel') or child:IsA('ImageButton') then
-            TweenService:Create(child, TweenInfo.new(Duration), {ImageTransparency = 0}):Play()
-        end
-    end
-end
-
--- Функция для плавного исчезновения элемента
-function Library:FadeOut(Frame, Duration, Destroy)
-    Duration = Duration or 0.3
-    
-    TweenService:Create(Frame, TweenInfo.new(Duration), {BackgroundTransparency = 1}):Play()
-    
-    for _, child in ipairs(Frame:GetDescendants()) do
-        if child:IsA('GuiObject') then
-            TweenService:Create(child, TweenInfo.new(Duration), {BackgroundTransparency = 1}):Play()
-        end
-        if child:IsA('TextLabel') or child:IsA('TextButton') or child:IsA('TextBox') then
-            TweenService:Create(child, TweenInfo.new(Duration), {TextTransparency = 1}):Play()
-        end
-        if child:IsA('ImageLabel') or child:IsA('ImageButton') then
-            TweenService:Create(child, TweenInfo.new(Duration), {ImageTransparency = 1}):Play()
-        end
-    end
-    
-    task.wait(Duration)
-    Frame.Visible = false
-    if Destroy then
-        Frame:Destroy()
-    end
-end
-
--- Функция для встряхивания элемента (shake эффект)
-function Library:Shake(Frame, Intensity, Duration)
-    Intensity = Intensity or 5
-    Duration = Duration or 0.5
-    
-    local OriginalPosition = Frame.Position
-    local StartTime = tick()
-    
-    while tick() - StartTime < Duration do
-        local Offset = Vector2.new(
-            math.random(-Intensity, Intensity),
-            math.random(-Intensity, Intensity)
-        )
-        Frame.Position = OriginalPosition + UDim2.fromOffset(Offset.X, Offset.Y)
-        task.wait(0.05)
-    end
-    
-    Frame.Position = OriginalPosition
-end
-
--- Функция для добавления эффекта наведения с масштабированием
-function Library:AddHoverScale(Frame, Scale)
-    Scale = Scale or 1.05
-    local OriginalSize = Frame.Size
-    
-    Frame.MouseEnter:Connect(function()
-        TweenService:Create(Frame, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {
-            Size = UDim2.new(OriginalSize.X.Scale * Scale, OriginalSize.X.Offset, OriginalSize.Y.Scale * Scale, OriginalSize.Y.Offset)
-        }):Play()
-    end)
-    
-    Frame.MouseLeave:Connect(function()
-        TweenService:Create(Frame, TweenInfo.new(0.2, Enum.EasingStyle.Quad), {
-            Size = OriginalSize
-        }):Play()
-    end)
-end
-
--- Функция для создания частиц (particles effect)
-function Library:CreateParticles(Frame, ParticleColor, Amount)
-    ParticleColor = ParticleColor or Library.AccentColor
-    Amount = Amount or 20
-    
-    local Particles = {}
-    
-    for i = 1, Amount do
-        local Particle = Instance.new('Frame')
-        Particle.BackgroundColor3 = ParticleColor
-        Particle.BorderSizePixel = 0
-        Particle.Size = UDim2.fromOffset(2, 2)
-        Particle.Position = UDim2.new(math.random(), 0, math.random(), 0)
-        Particle.ZIndex = Frame.ZIndex + 10
-        Particle.Parent = Frame
-        
-        table.insert(Particles, Particle)
-        
-        local function animate()
-            while Particle and Particle.Parent do
-                local newPos = UDim2.new(math.random(), 0, math.random(), 0)
-                TweenService:Create(Particle, TweenInfo.new(math.random(2, 5), Enum.EasingStyle.Linear), {
-                    Position = newPos,
-                    BackgroundTransparency = math.random(0, 100) / 100
-                }):Play()
-                task.wait(math.random(2, 5))
-            end
-        end
-        
-        task.spawn(animate)
-    end
-    
-    return Particles
-end
-
--- Функция для уведомления с кастомным стилем
-function Library:NotifyStyled(Text, Duration, Style)
-    Duration = Duration or 3
-    Style = Style or 'Info' -- Info, Success, Warning, Error
-    
-    local Colors = {
-        Info = Color3.fromRGB(0, 85, 255),
-        Success = Color3.fromRGB(0, 255, 100),
-        Warning = Color3.fromRGB(255, 200, 0),
-        Error = Color3.fromRGB(255, 50, 50)
-    }
-    
-    local NotifColor = Colors[Style] or Colors.Info
-    
-    -- Используем стандартную функцию Notify, но можно расширить
-    Library:Notify(Text, Duration)
-end
 
 getgenv().Library = Library
 return Library
