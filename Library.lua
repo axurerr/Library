@@ -76,8 +76,14 @@ local theme = {
 do
     function utility:Size(xScale,xOffset,yScale,yOffset,instance)
         if instance then
-            local sizeX = instance.Size.X or instance.Size.x
-            local sizeY = instance.Size.Y or instance.Size.y
+            local sizeX, sizeY
+            if type(instance.Size) == "table" or type(instance.Size) == "userdata" then
+                sizeX = instance.Size.X or instance.Size.x or 0
+                sizeY = instance.Size.Y or instance.Size.y or 0
+            else
+                sizeX = 0
+                sizeY = 0
+            end
             local x = xScale*sizeX+xOffset
             local y = yScale*sizeY+yOffset
             --
@@ -94,10 +100,21 @@ do
     --
     function utility:Position(xScale,xOffset,yScale,yOffset,instance)
         if instance then
-            local posX = instance.Position.X or instance.Position.x
-            local posY = instance.Position.Y or instance.Position.y
-            local sizeX = instance.Size.X or instance.Size.x
-            local sizeY = instance.Size.Y or instance.Size.y
+            local posX, posY, sizeX, sizeY
+            if type(instance.Position) == "table" or type(instance.Position) == "userdata" then
+                posX = instance.Position.X or instance.Position.x or 0
+                posY = instance.Position.Y or instance.Position.y or 0
+            else
+                posX = 0
+                posY = 0
+            end
+            if type(instance.Size) == "table" or type(instance.Size) == "userdata" then
+                sizeX = instance.Size.X or instance.Size.x or 0
+                sizeY = instance.Size.Y or instance.Size.y or 0
+            else
+                sizeX = 0
+                sizeY = 0
+            end
             local x = posX+xScale*sizeX+xOffset
             local y = posY+yScale*sizeY+yOffset
             --
